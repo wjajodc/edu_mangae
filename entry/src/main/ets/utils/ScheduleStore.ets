@@ -97,28 +97,29 @@ export class ScheduleStore {
   }
 
   static async importFromUri(uri: string): Promise<ImportedSchedule> {
-    const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+    const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+    let html: string;
     try {
-      const buffer = ScheduleStore.readFdToBuffer(file.fd);
-      const html = ScheduleStore.decodeBuffer(buffer);
-      return ScheduleStore.importFromHtml(html);
+      const buffer: ArrayBuffer = await ScheduleStore.readFdToBuffer(file.fd);
+      html = ScheduleStore.decodeBuffer(buffer);
     } catch (e) {
       if (e instanceof Error && e.message.length > 0) {
         throw e;
       }
       throw new Error('无法打开所选文件，请重新选择课表文件');
     } finally {
-      fileIo.closeSync(file);
+      await fileIo.close(file);
     }
+    return ScheduleStore.importFromHtml(html);
   }
 
-  private static readFdToBuffer(fd: number): ArrayBuffer {
-    const stat = fileIo.statSync(fd);
+  private static async readFdToBuffer(fd: number): Promise<ArrayBuffer> {
+    const stat: fileIo.Stat = await fileIo.stat(fd);
     if (!stat || stat.size <= 0) {
       throw new Error('文件为空或无法读取');
     }
-    const buffer = new ArrayBuffer(stat.size);
-    fileIo.readSync(fd, buffer);
+    const buffer: ArrayBuffer = new ArrayBuffer(stat.size);
+    await fileIo.read(fd, buffer);
     return buffer;
   }
 
